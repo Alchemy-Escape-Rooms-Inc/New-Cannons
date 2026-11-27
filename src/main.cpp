@@ -853,7 +853,10 @@ void setup() {
   // Initialize Watchtower heartbeat timer and send initial status
   lastWatchtowerHeartbeat = millis();
   sendWatchtowerStatus();
-  mqttAdapter.publish(WATCHTOWER_LOG_TOPIC, "Boot complete", false, 0);
+  mqttAdapter.publish(WATCHTOWER_LOG_TOPIC,
+                      g_bootBusFree ? "Boot complete | I2C bus at boot: free"
+                                    : "Boot complete | I2C bus at boot: SDA STUCK LOW after 9 clocks",
+                      false, 0);
   Serial.printf("[Watchtower] Cannon%d ready - v%s\n", config::CANNON_ID, VERSION);
 }
 
