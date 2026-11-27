@@ -177,6 +177,7 @@ static bool tofRead(uint8_t &mm, uint8_t &rawStatus) {
   rawStatus = 99; mm = 0; return false;
 }
 bool als31300Initialized = false;
+bool g_bootBusFree = true;   // v3.5.7: result of the boot-time I2C bus clear
 ALS31300::Sensor als(config::ALS_FALLBACK_ADDR);
 
 Controller ctrl(
