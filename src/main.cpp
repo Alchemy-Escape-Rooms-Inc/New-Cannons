@@ -708,9 +708,10 @@ void setup() {
   ctrl.begin();
   delay(100);
 
-  // I2C bus recovery
+  // I2C bus recovery (v3.5.7: result kept and reported on /log at boot)
   Serial.println("Attempting I2C bus recovery...");
-  if (ctrl.i2c().clearBus()) {
+  g_bootBusFree = ctrl.i2c().clearBus();
+  if (g_bootBusFree) {
     Serial.println("I2C bus recovery successful");
   } else {
     Serial.println("I2C bus recovery failed - continuing anyway");
