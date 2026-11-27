@@ -861,6 +861,60 @@ void setup() {
 }
 
 // ============================================================================
+// SENSOR SELF-HEAL (v3.5.7)
+// Until v3.5.6 the sensors were only tried at power-up (or on a manual
+// /reset "true"). If the shared I2C bus jammed at boot, the cannon stayed
+// blind all day (11-18 I13, and 11-26 08:14 through two games).
+// Now: while either sensor is down, every SENSOR_RETRY_MS clear the bus
+// (9 clocks + STOP) and retry ONLY the sensor that is down. A working sensor
+// is never touched. Reported on /sensors and /log: tries 1-3, every 20th
+// (about 10 min), and the moment a sensor comes back.
+// ============================================================================
+constexpr uint32_t SENSOR_RETRY_MS = 30000;
+void autoHealSensors() {
+  static uint32_t lastTry = 0;
+  static uint32_t tries = 0;
+  if (vl6180xInitialized && als31300Initialized) { tries = 0; return; }
+  if (resetState != ResetState::IDLE) return;          // a manual reset is running
+  if (millis() - lastTry < SENSOR_RETRY_MS) return;
+  lastTry = millis();
+  tries++;
+
+  const bool vlWas  = vl6180xInitialized;
+  const bool alsWas = als31300Initialized;
+  const bool busFree = ctrl.i2c().clearBus();
+
+  if (!vl6180xInitialized && tofBegin()) vl6180xInitialized = true;
+  if (!als31300Initialized) {
+    uint8_t a = alsAddressDetected ? detectedALS_ADDR : config::ALS_FALLBACK_ADDR;
+    als = ALS31300::Sensor(a);
+    if (als.update()) {
+      als31300Initialized = true;
+      detectedALS_ADDR = a;
+      alsAddressDetected = true;
+    }
+  }
+  esp_task_wdt_reset();
+
+  const bool recovered = (!vlWas && vl6180xInitialized) || (!alsWas && als31300Initialized);
+  if (recovered || tries <= 3 || tries % 20 == 0) {
+    char m[160];
+    snprintf(m, sizeof(m), "AUTO-HEAL try %lu: bus %s | VL6180X:%s | ALS31300:%s%s",
+             (unsigned long)tries,
+             busFree ? "free" : "SDA STUCK LOW",
+             vl6180xInitialized ? "OK" : "FAIL",
+             als31300Initialized ? "OK" : "FAIL",
+             recovered ? " | RECOVERED" : "");
+    Serial.println(m);
+    char sensorsTopic[64];
+    buildCannonTopic(sensorsTopic, sizeof(sensorsTopic), "sensors");
+    mqttAdapter.publish(sensorsTopic, m, false, 0);
+    mqttAdapter.publish(WATCHTOWER_LOG_TOPIC, m, false, 0);
+  }
+  if (recovered) sendWatchtowerStatus();
+}
+
+// ============================================================================
 // MAIN LOOP
 // ============================================================================
 void loop() {
