@@ -930,6 +930,7 @@ void loop() {
   mqttAdapter.loop();
   handleMqttReconnection();
   handleReset();
+  autoHealSensors();
   watchtowerHeartbeat();
 
   ctrl.pollButton();
